@@ -1,318 +1,129 @@
-# 金融分析报告工具库
+# Financial Stock Analysis Agent
 
-为大模型生成金融分析报告提供的标准化工具调用模块，参考华泰金工研报模板设计，支持数据获取、预处理、统计分析、可视化、回测和报告生成等全流程功能。
+基于大模型的智能金融分析平台，支持自然语言驱动的股票分析、研报解读、自动报告生成和策略回测。
+
+## 功能特性
+
+- **自然语言交互** — 用日常语言描述需求，LLM 自动规划并执行多步骤分析流程
+- **数据获取** — 覆盖 A 股个股、行业板块、大盘指数、宏观经济指标、财务基本面数据
+- **统计分析** — 相关性分析、回归分析、主成分回归（PCA）、显著性检验、多因子业绩归因
+- **周期分析** — 三周期模型（基钦周期/朱格拉周期/库兹涅茨周期），参考华泰金工研报方法
+- **策略回测** — 分层回测、多空对冲回测、滚动窗口回测、行业轮动策略、参数敏感性分析
+- **可视化** — 净值曲线、热力图、技术指标图（MA/MACD/RSI/布林带/KDJ）、因子暴露图等
+- **报告导出** — 支持 PPT、HTML、PDF 格式，自动生成目录、图表嵌入和金融格式化
+- **Web 界面** — Gradio 构建的 4 标签页 UI，支持智能分析、文件上传、工具浏览、报告管理
+- **多模型支持** — DeepSeek / Kimi (Moonshot)，可在 Web UI 中切换
 
 ## 项目结构
 
 ```
-finance_report_tools/
-├── __init__.py              # 包入口，自动注册所有工具
-├── tool_registry.py         # 工具注册中心和执行器
-├── data_tools.py            # 数据获取工具
-├── preprocess_tools.py      # 数据预处理工具
-├── analysis_tools.py        # 统计分析工具
-├── cycle_analysis_tools.py  # 周期分析工具
-├── visualization_tools.py   # 可视化工具
-├── backtest_tools.py        # 回测工具
-└── report_tools.py          # 报告生成工具
-
-requirements.txt          # 依赖列表
-README.md                 # 项目文档
+├── financial_agent/              # 智能体引擎
+│   ├── agent.py                  # 主智能体 (FinancialReportAgent)
+│   ├── orchestrator.py           # 任务规划与调度 (TaskOrchestrator)
+│   ├── llm_client.py             # LLM API 客户端 (DeepSeek / Kimi)
+│   ├── data_cleaning.py          # 数据清理 (PDF/Excel/CSV + OCR)
+│   ├── code_interpreter.py       # 代码解释器 (生成/执行/自查/修复)
+│   ├── config.py                 # 系统配置与提示词
+│   ├── serialization.py          # 安全 JSON 序列化
+│   └── logging_utils.py          # 结构化日志
+│
+├── finance_report_tools/         # 金融分析工具库
+│   ├── tool_registry.py          # 工具注册中心 & 执行器
+│   ├── data_tools.py             # 数据获取 (A股/板块/指数/宏观)
+│   ├── preprocess_tools.py       # 数据预处理 (去极值/标准化/缺失填充/VIF)
+│   ├── analysis_tools.py         # 统计分析 (相关/回归/主成分/显著性)
+│   ├── cycle_analysis_tools.py   # 周期分析 (三周期频谱分析)
+│   ├── visualization_tools.py    # 可视化 (净值/热力/技术指标)
+│   ├── backtest_tools.py         # 回测 (分层/多空/滚动/行业轮动)
+│   └── report_tools.py           # 报告生成 (PPT/HTML/PDF)
+│
+├── main_agent.py                 # CLI 入口
+├── web_interface.py              # Web UI 入口
+├── run_full_pipeline.py          # 全流程测试脚本
+├── requirements.txt              # 依赖列表
+└── .env.example                  # 环境变量模板
 ```
 
 ## 快速开始
 
-### 安装依赖
+### 1. 安装依赖
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 基础使用
+> 注意：`paddleocr` 和 `paddlepaddle` 较大（约 500MB+），仅 PDF OCR 功能需要。如果不需要 OCR，可手动跳过这两个包。
 
-```python
-from finance_report_tools import tool_registry, ToolExecutor
-
-# 创建工具执行器
-executor = ToolExecutor(tool_registry)
-
-# 执行工具调用
-result = executor.execute("get_stock_data", {
-    "symbol": "000001",
-    "start_date": "20230101",
-    "end_date": "20231231"
-})
-
-if result['success']:
-    data = result['result']['data']
-    print(data.head())
-```
-
-### 工具流水线示例
-
-```python
-# 定义分析流程
-steps = [
-    {
-        "tool_name": "get_stock_data",
-        "params": {
-            "symbol": "000001",
-            "start_date": "20230101",
-            "end_date": "20231231"
-        },
-        "save_as": "stock_data"
-    },
-    {
-        "tool_name": "calculate_returns",
-        "params": {
-            "data": "$stock_data",
-            "price_col": "close",
-            "method": "log"
-        },
-        "save_as": "returns"
-    },
-    {
-        "tool_name": "descriptive_stats",
-        "params": {
-            "data": "$returns",
-            "columns": ["return"]
-        }
-    }
-]
-
-# 执行流水线
-results = executor.execute_pipeline(steps)
-```
-
-## 工具分类
-
-### 1. 数据获取工具 (data)
-
-| 工具名称 | 功能描述 |
-|---------|---------|
-| `get_stock_data` | 获取A股个股历史行情数据 |
-| `get_sector_data` | 获取行业/板块指数数据 |
-| `get_index_data` | 获取大盘指数数据 |
-| `get_sector_mapping` | 获取行业板块分类映射关系 |
-| `get_fundamental_data` | 获取基本面财务数据 |
-| `get_macro_data` | 获取宏观经济指标数据 |
-| `get_stock_list` | 获取A股股票列表 |
-| `get_sector_list` | 获取行业板块列表 |
-
-### 2. 数据预处理工具 (preprocess)
-
-| 工具名称 | 功能描述 |
-|---------|---------|
-| `winsorize` | 中位数去极值法（华泰金工方法） |
-| `standardize` | Z-Score标准化和Min-Max归一化 |
-| `normalize` | 数据中心化（去均值） |
-| `fill_missing` | 缺失值填充 |
-| `calculate_returns` | 计算收益率序列 |
-| `resample_frequency` | 时间序列频率转换 |
-| `remove_outliers` | 异常值检测与删除 |
-| `calculate_vif` | 计算方差膨胀因子(VIF) |
-| `pca_transform` | 主成分分析变换 |
-
-### 3. 统计分析工具 (analysis)
-
-| 工具名称 | 功能描述 |
-|---------|---------|
-| `correlation_analysis` | 相关性分析 |
-| `regression_analysis` | 多元线性回归分析 |
-| `stepwise_regression` | 逐步回归分析 |
-| `pca_regression` | 主成分回归分析 |
-| `significance_test` | 显著性检验 |
-| `descriptive_stats` | 描述性统计 |
-| `rolling_regression` | 滚动窗口回归分析 |
-| `performance_attribution` | 多因子业绩归因分析 |
-| `ct_statistic` | 计算CT统计量 |
-| `factor_analysis` | 探索性因子分析 |
-
-### 4. 可视化工具 (visualization)
-
-| 工具名称 | 功能描述 |
-|---------|---------|
-| `plot_nav_curve` | 绘制净值曲线 |
-| `plot_correlation_heatmap` | 绘制相关性热力图 |
-| `plot_sector_momentum` | 绘制板块动力图 |
-| `plot_return_distribution` | 绘制收益率分布图 |
-| `plot_cumulative_returns` | 绘制累计收益率对比图 |
-| `plot_drawdown` | 绘制回撤分析图 |
-| `plot_rolling_metrics` | 绘制滚动指标图 |
-| `plot_factor_exposure` | 绘制因子暴露图 |
-| `plot_backtest_results` | 绘制综合回测结果图 |
-| `create_sector_power_graph` | 创建板块动力关系图 |
-| `generate_chart_summary` | 将多个图表组合成HTML |
-
-### 5. 回测工具 (backtest)
-
-| 工具名称 | 功能描述 |
-|---------|---------|
-| `layered_backtest` | 分层回测（华泰金工方法） |
-| `long_short_backtest` | 多空对冲回测 |
-| `calculate_performance_metrics` | 计算业绩指标 |
-| `rolling_backtest` | 滚动窗口回测 |
-| `parameter_sensitivity` | 参数敏感性分析 |
-| `build_sector_rotation_strategy` | 构建行业轮动策略 |
-| `cycle_based_sector_rotation_backtest` | 基于周期三因子的行业轮动回测（新增） |
-| `three_cycle_backtest` | 三周期投资时钟回测（新增） |
-
-### 6. 周期分析工具 (cycle_analysis) [新增]
-
-参考华泰金工研报《周期视角下的行业轮动实证分析》实现的三周期模型工具集：
-
-| 工具名称 | 功能描述 |
-|---------|---------|
-| `log_yoy_transform` | 对数同比变换，消除趋势项 |
-| `gaussian_filter` | 高斯滤波器提取周期信号 |
-| `fourier_transform` | 傅里叶变换频谱分析 |
-| `three_cycle_regression` | 周期三因子回归定价模型 |
-| `cycle_phase_analysis` | 周期相位分析，识别领先滞后关系 |
-| `sector_rotation_clock` | 三周期投资时钟配置建议 |
-| `z_domain_analysis` | Z域分析，展示幅度和相位分化 |
-| `train_window_analysis` | 训练窗口长度敏感性分析 |
-| `six_sector_clustering` | 六大板块聚类（上游/中游/下游/金融/消费/成长） |
-
-### 7. 报告生成工具 (report)
-
-| 工具名称 | 功能描述 |
-|---------|---------|
-| `create_report_structure` | 创建报告结构模板 |
-| `generate_html_report` | 生成HTML报告 |
-| `generate_summary_table` | 生成汇总表格 |
-| `format_number` | 格式化数字 |
-| `create_report_section` | 创建报告章节 |
-| `add_chart_to_report` | 添加图表到报告 |
-| `export_to_ppt` | 导出为PPT格式 |
-| `generate_report_summary` | 生成执行摘要 |
-
-## 特色功能
-
-### 1. 华泰金工研报方法实现
-
-- **中位数去极值法**: `winsorize` 工具实现了研报中的中位数去极值方法
-- **VIF共线性检测**: `calculate_vif` 工具用于检测多重共线性
-- **逐步回归**: `stepwise_regression` 工具实现变量选择
-- **主成分回归**: `pca_regression` 工具用于处理共线性并构建预测模型
-- **CT统计量**: `ct_statistic` 工具衡量回归模型的经济意义
-- **分层回测**: `layered_backtest` 工具检验预测能力的单调性
-
-### 2. 板块动力图
-
-`create_sector_power_graph` 工具可以生成板块间的传导关系图，
-红色实线表示正向影响，绿色虚线表示负向影响。
-
-### 3. 业绩归因分析
-
-`performance_attribution` 工具基于Fama-French五因子模型进行业绩归因，
-帮助分析策略收益的来源。
-
-### 4. 三周期模型分析 [新增]
-
-参考华泰金工研报《周期视角下的行业轮动实证分析》和《2018中国与全球市场的机会、风险》，
-实现完整的三周期模型分析框架：
-
-- **三周期分解**: 基钦周期（42个月）、朱格拉周期（100个月）、库兹涅茨周期（200个月）
-- **高斯滤波**: 使用高斯滤波器提取特定周期信号，衰减系数α=10
-- **周期三因子回归**: y = β0 + β1*x1 + β2*x2 + β3*x3 + ε
-- **投资时钟**: 基于三周期状态给出行业配置建议
-- **六大板块聚类**: 周期上游/中游/下游、大金融、消费、成长
-
-## 完整示例
-
-- `examples/example_sector_rotation.py` - 基于主成分回归的行业轮动策略
-- `examples/example_cycle_sector_rotation.py` - 基于三周期模型的行业轮动策略（新增）
-
-运行示例：
+### 2. 配置 API 密钥
 
 ```bash
-cd examples
-python example_sector_rotation.py
+cp .env.example .env
 ```
 
-## API 设计
+编辑 `.env` 文件，填入至少一个 LLM 提供商的 API 密钥：
 
-### 工具注册机制
-
-```python
-from finance_report_tools.tool_registry import ToolRegistry, Tool
-
-# 创建工具
-my_tool = Tool(func, metadata)
-
-# 注册到全局注册器
-from finance_report_tools import tool_registry
-tool_registry.register(my_tool)
+```env
+LLM_PROVIDER=deepseek
+DEEPSEEK_API_KEY=sk-your-key-here
 ```
 
-### 工具执行器
+### 3. 启动
 
-```python
-from finance_report_tools import ToolExecutor
-
-executor = ToolExecutor(tool_registry)
-
-# 单步执行
-result = executor.execute("tool_name", params, save_as="key")
-
-# 流水线执行
-results = executor.execute_pipeline([
-    {"tool_name": "tool1", "params": {...}, "save_as": "data1"},
-    {"tool_name": "tool2", "params": {"data": "$data1"}, "save_as": "data2"}
-])
-
-# 获取上下文
-context = executor.get_context("key")
+**Web 界面：**
+```bash
+python web_interface.py
+# 打开 http://localhost:7860
 ```
 
-### 工具发现
+**命令行：**
+```bash
+# 交互模式
+python main_agent.py
 
-```python
-# 列出所有工具
-all_tools = tool_registry.list_tools()
+# 单条分析
+python main_agent.py -p "分析茅台近一年走势，MA/MACD/RSI，生成PPT报告"
 
-# 按类别筛选
-data_tools = tool_registry.list_tools(category="data")
+# 文件分析
+python main_agent.py -f report.pdf
 
-# 获取工具信息
-tool_info = tool_registry.get_tool_info("regression_analysis")
-
-# 搜索工具
-search_results = tool_registry.search_tools("回归")
+# 演示模式 (无需 API Key)
+python main_agent.py --demo
 ```
 
-## 与LLM集成
+## 可用模型
 
-该工具库设计用于大模型调用，每个工具都有详细的元数据描述，
-包括功能说明、参数schema和示例，便于LLM理解和使用。
+| 提供商 | 模型 | 说明 |
+|--------|------|------|
+| DeepSeek | `deepseek-v4-pro` | 推荐，综合能力强 |
+| DeepSeek | `deepseek-chat` | 标准版本 |
+| Kimi (Moonshot) | `moonshot-v1-8k` | 8K 上下文 |
+| Kimi (Moonshot) | `moonshot-v1-32k` | 32K 上下文 |
 
-工具调用示例（供LLM参考）：
+## 工具分类一览
 
-```json
-{
-  "tool_name": "regression_analysis",
-  "params": {
-    "data": "$processed_data",
-    "y_col": "target_return",
-    "x_cols": ["factor1", "factor2", "factor3"],
-    "add_constant": true
-  }
-}
-```
+| 类别 | 工具数 | 主要工具 |
+|------|--------|----------|
+| 数据获取 | 9 | `get_stock_data`, `get_sector_data`, `get_index_data`, `get_fundamental_data`, `get_macro_data` |
+| 预处理 | 8 | `winsorize`, `standardize`, `calculate_returns`, `pca_transform`, `calculate_vif` |
+| 统计分析 | 10 | `correlation_analysis`, `regression_analysis`, `pca_regression`, `descriptive_stats` |
+| 可视化 | 15+ | `plot_nav_curve`, `plot_correlation_heatmap`, `plot_factor_exposure`, `plot_backtest_results` |
+| 回测 | 7 | `layered_backtest`, `long_short_backtest`, `build_sector_rotation_strategy` |
+| 周期分析 | 9 | `three_cycle_regression`, `sector_rotation_clock`, `fourier_transform` |
+| 报告生成 | 8 | `export_to_ppt`, `generate_html_report`, `generate_summary_table` |
 
-## 注意事项
+## 数据来源
 
-1. **数据获取**: 需要安装 `akshare` 库，且依赖网络连接
-2. **可视化**: 图表以base64编码返回，便于嵌入HTML报告
-3. **内存使用**: 处理大量数据时注意内存占用
-4. **计算性能**: 部分统计计算可能较耗时，如主成分分析
+- **行情数据**: akshare (东方财富), tushare
+- **基本面**: tushare
+- **宏观经济**: akshare
+- **备用源**: 腾讯财经、新浪财经
 
-## 许可证
+配置 `TUSHARE_TOKEN` 可解锁 PE/PB 分位数、资金流向等高级数据。
 
-MIT License
+## 技术栈
 
-## 参考
+`Python 3.10+` · `Gradio` · `DeepSeek / Kimi API` · `pandas` · `scikit-learn` · `matplotlib` · `akshare` · `tushare` · `python-pptx` · `PyMuPDF`
 
-- 华泰金工研报: 《基于通用回归模型的行业轮动策略》(2017)
-- Campbell, J. Y., & Thompson, S. B. (2008). Predicting excess stock returns out of sample.
-- Fama, E. F., & French, K. R. (1993). Common risk factors in the returns on stocks and bonds.
+## 免责声明
+
+本工具仅供学习和研究参考，不构成任何投资建议。投资有风险，入市需谨慎。
