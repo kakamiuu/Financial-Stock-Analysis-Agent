@@ -1,0 +1,54 @@
+# ======== 敏感配置 ========
+.env
+*.env.local
+*.env.production
+credentials.json
+secrets.yaml
+*.pem
+*.key
+
+# ======== Python 缓存 ========
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+.Python
+.pytest_cache/
+
+# ======== 虚拟环境 ========
+venv/
+.venv/
+env/
+.env/
+
+# ======== IDE ========
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ======== 输出文件 ========
+*.pptx
+*.docx
+output/
+*.png
+*.jpg
+*.pdf
+
+# ======== 日志 ========
+*.log
+logs/
+
+# ======== 系统文件 ========
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ======== 测试残留 ========
+null
+test_output.txt
+test_run_output.txt
